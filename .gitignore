@@ -34,3 +34,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# Large CSV files - uncomment to ignore CSV files in git
+# NOTE: If using Git LFS for large files, keep CSV files tracked
+# If hosting CSV externally (S3, etc.), ignore them here
+# *.csv
+# public/data/*.csv
+integrated_cleaned_persons_crashes.csv

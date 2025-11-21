@@ -11,27 +11,60 @@ export default async function handler(req, res) {
   }
 
   try {
+    // Option 1: Try local file first (for development or if file is in repo with Git LFS)
     const filePath = path.join(process.cwd(), 'public', 'data', 'integrated_cleaned_persons.csv');
+    let fileContents = null;
+    let fileSizeInMB = 0;
+    let usingExternalUrl = false;
     
-    // Check if file exists
-    if (!fs.existsSync(filePath)) {
-      return res.status(404).json({ error: 'CSV file not found at: ' + filePath });
+    // Check if file exists locally
+    if (fs.existsSync(filePath)) {
+      const stats = fs.statSync(filePath);
+      fileSizeInMB = stats.size / (1024 * 1024);
+      console.log(`Loading CSV from local file: ${fileSizeInMB.toFixed(2)} MB`);
+    } else {
+      // Option 2: Try loading from external URL (for Vercel deployment)
+      const externalUrl = process.env.CSV_DATA_URL || process.env.NEXT_PUBLIC_CSV_DATA_URL;
+      if (externalUrl) {
+        console.log(`Loading CSV from external URL: ${externalUrl}`);
+        usingExternalUrl = true;
+        const response = await fetch(externalUrl);
+        if (!response.ok) {
+          throw new Error(`Failed to fetch CSV from URL: ${response.statusText}`);
+        }
+        fileContents = await response.text();
+        fileSizeInMB = fileContents.length / (1024 * 1024);
+        console.log(`Downloaded CSV: ${fileSizeInMB.toFixed(2)} MB`);
+      } else {
+        return res.status(404).json({ 
+          error: 'CSV file not found. Either place the file at public/data/integrated_cleaned_persons.csv or set CSV_DATA_URL environment variable.' 
+        });
+      }
     }
-
-    // Check file size
-    const stats = fs.statSync(filePath);
-    const fileSizeInMB = stats.size / (1024 * 1024);
-    
-    console.log(`Loading CSV file: ${fileSizeInMB.toFixed(2)} MB`);
 
     // For very large files, read only a chunk from the beginning
     const MAX_ROWS = req.query.limit ? parseInt(req.query.limit) : 10000; // Very conservative: 10k rows default
     const isLargeFile = fileSizeInMB > 50; // Lower threshold - treat as large if > 50MB
     
     let parseResult;
-    let fileContents;
     
-    if (isLargeFile) {
+    if (usingExternalUrl) {
+      // If loaded from URL, we already have fileContents
+      // Parse with row limiting for large files
+      console.log(`Parsing CSV from external URL...`);
+      parseResult = Papa.parse(fileContents, {
+        header: true,
+        skipEmptyLines: true,
+        dynamicTyping: false, // Disable auto-typing for large files to save memory
+        worker: false,
+        preview: MAX_ROWS, // Limit rows
+        transformHeader: (header) => {
+          return header ? header.trim() : '';
+        },
+      });
+      
+      console.log(`Parsed ${parseResult.data ? parseResult.data.length : 0} rows`);
+    } else if (isLargeFile) {
       // For very large files, read only the first portion - more conservative approach
       console.log(`Large file detected (${fileSizeInMB.toFixed(2)} MB). Reading first portion...`);
       
@@ -49,12 +82,6 @@ export default async function handler(req, res) {
         const lastNewline = fileContents.lastIndexOf('\n');
         if (lastNewline > 0) {
           fileContents = fileContents.substring(0, lastNewline);
-        }
-        
-        // Also ensure we start from a valid line (skip partial first line if any)
-        const firstNewline = fileContents.indexOf('\n');
-        if (firstNewline > 0 && fileContents.substring(0, firstNewline).includes(',')) {
-          // Likely a header or data row, keep it
         }
         
         console.log(`Read ${(bytesRead / 1024 / 1024).toFixed(2)} MB from file`);
@@ -146,4 +173,3 @@ export default async function handler(req, res) {
     });
   }
 }
-
