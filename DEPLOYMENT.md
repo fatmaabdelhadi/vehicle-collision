@@ -1,90 +1,111 @@
 # Deployment Guide for Large CSV Files
 
-This project uses a 2.3GB CSV file which exceeds GitHub's 100MB file size limit. Here are your deployment options:
+⚠️ **Important**: This project uses a **2.5GB CSV file** which:
+- Exceeds GitHub's 100MB file size limit
+- **Exceeds GitHub's Git LFS 2GB per-file limit** (even Git LFS won't work!)
 
-## Option 1: Use Git LFS (Recommended for Full Dataset)
+**You MUST use external storage** for this file size. Git LFS is not an option.
 
-Git LFS (Large File Storage) allows you to store large files in Git:
+## ✅ Option 1: Host CSV Externally (REQUIRED for 2.5GB file)
 
-### Setup Git LFS:
+Store your CSV file on external cloud storage and load it via URL:
 
-1. Install Git LFS:
-   ```bash
-   git lfs install
-   ```
+### Quick Setup Steps:
 
-2. Track the CSV file with LFS:
-   ```bash
-   git lfs track "public/data/*.csv"
-   ```
+1. **Upload your CSV to cloud storage:**
+   - **AWS S3** (Recommended)
+   - **Google Cloud Storage**
+   - **Azure Blob Storage**
+   - **Dropbox** (Public link)
+   - Any file hosting service
 
-3. Add and commit:
-   ```bash
-   git add .gitattributes
-   git add public/data/integrated_cleaned_persons.csv
-   git commit -m "Add CSV file with Git LFS"
-   ```
+2. **Make the file publicly accessible** and get the URL
 
-4. Push to GitHub (Git LFS handles large files automatically)
-
-**Note**: Make sure Vercel has Git LFS support enabled in your deployment settings.
-
-## Option 2: Host CSV Externally (Recommended for Production)
-
-Store your CSV file on external storage (AWS S3, Google Cloud Storage, etc.) and load it via URL:
-
-### Steps:
-
-1. Upload your CSV to cloud storage:
-   - AWS S3
-   - Google Cloud Storage
-   - Azure Blob Storage
-   - Or any public file hosting service
-
-2. Get a public URL or signed URL to your CSV file
-
-3. Set environment variable in Vercel:
+3. **Set environment variable in Vercel:**
    - Go to Vercel Dashboard → Your Project → Settings → Environment Variables
    - Add: `CSV_DATA_URL` = `https://your-bucket.s3.amazonaws.com/integrated_cleaned_persons.csv`
+   - Click "Save"
 
-4. The API route will automatically use the external URL if the local file doesn't exist
+4. **The API route will automatically use the external URL** when the local file doesn't exist
+
+### Example: AWS S3 Setup
+
+1. Create an S3 bucket
+2. Upload `integrated_cleaned_persons.csv` to the bucket
+3. Make it public (or use signed URLs)
+4. Get the public URL: `https://your-bucket.s3.amazonaws.com/integrated_cleaned_persons.csv`
+5. Add to Vercel environment variables as `CSV_DATA_URL`
 
 ### Benefits:
-- Faster deployments (no large files in repo)
-- Better performance (CDN hosting)
-- Easier updates (just update the file, no redeploy)
+- ✅ Works with files of any size
+- ✅ Faster deployments (no large files in repo)
+- ✅ Better performance (CDN hosting)
+- ✅ Easier updates (update file without redeploying)
 
-## Option 3: Use a Sample Dataset for Demo
+## Option 2: Use a Sample Dataset for Demo
 
-For demo purposes, create a smaller sample of your data:
+For demo/testing purposes, you can use a smaller sample:
 
-1. Create a sample CSV with first 100k rows:
+1. **Create a sample CSV** (first 100k rows):
    ```bash
+   # On Linux/Mac:
    head -n 100001 public/data/integrated_cleaned_persons.csv > public/data/sample_integrated_cleaned_persons.csv
+   
+   # On Windows (PowerShell):
+   Get-Content public/data/integrated_cleaned_persons.csv -Head 100001 | Set-Content public/data/sample_integrated_cleaned_persons.csv
    ```
 
-2. Rename or update the API route to use the sample file
+2. **Update API route** to use the sample file (or commit the sample to Git)
 
-3. Commit the sample file (should be under 100MB)
+3. **Use the sample file for GitHub/Vercel**, keep full file locally
 
 ## Current Setup
 
-The API route (`pages/api/loadData.js`) supports both:
-- Local files (if file exists in `public/data/integrated_cleaned_persons.csv`)
-- External URLs (via `CSV_DATA_URL` environment variable)
+The API route (`pages/api/loadData.js`) **already supports external URLs**:
 
-It automatically checks for the local file first, then falls back to the external URL if configured.
+1. **First** checks for local file: `public/data/integrated_cleaned_persons.csv`
+2. **If not found**, checks for `CSV_DATA_URL` environment variable
+3. **Loads from external URL** automatically if configured
 
-## Vercel Deployment
+## Vercel Deployment Steps
 
-1. Push your code to GitHub (excluding large CSV if using external storage)
-2. Import project to Vercel
-3. If using external URL, add `CSV_DATA_URL` environment variable
-4. Deploy!
+1. **Push code to GitHub** (CSV file is ignored via `.gitignore`)
+   ```bash
+   git add .
+   git commit -m "Vehicle Collisions Dashboard - ready for Vercel"
+   git push -u origin main
+   ```
 
-## Environment Variables
+2. **Import to Vercel:**
+   - Go to [vercel.com](https://vercel.com)
+   - Click "Import Project"
+   - Select your GitHub repository
 
-Add these in Vercel Dashboard → Settings → Environment Variables:
-- `CSV_DATA_URL`: URL to your CSV file (if hosting externally)
-- `NEXT_PUBLIC_MAPBOX_TOKEN`: Optional, for enhanced map visuals
+3. **Add Environment Variable:**
+   - In Vercel project settings → Environment Variables
+   - Add: `CSV_DATA_URL` = `https://your-cloud-storage-url.com/integrated_cleaned_persons.csv`
 
+4. **Deploy!** Vercel will automatically use the external URL
+
+## Environment Variables for Vercel
+
+Add these in **Vercel Dashboard → Settings → Environment Variables**:
+
+- **`CSV_DATA_URL`** (Required): Public URL to your CSV file
+  - Example: `https://your-bucket.s3.amazonaws.com/integrated_cleaned_persons.csv`
+
+- **`NEXT_PUBLIC_MAPBOX_TOKEN`** (Optional): For enhanced map visuals
+  - Get token from: https://account.mapbox.com/
+
+## Troubleshooting
+
+### File Not Loading on Vercel?
+- Check that `CSV_DATA_URL` environment variable is set correctly
+- Verify the URL is publicly accessible
+- Check Vercel function logs for errors
+
+### Need Help Choosing Storage?
+- **AWS S3**: Most popular, easy setup, pay-per-use
+- **Google Drive**: Free option, share as public link
+- **Dropbox**: Free option, get public link
+- **GitHub Releases**: Not recommended for 2.5GB files
