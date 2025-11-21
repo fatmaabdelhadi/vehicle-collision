@@ -13,7 +13,8 @@ Store your CSV file on external cloud storage and load it via URL:
 ### Quick Setup Steps:
 
 1. **Upload your CSV to cloud storage:**
-   - **AWS S3** (Recommended)
+   - **Google Drive** (Free, easy setup) ⭐
+   - **AWS S3** (Recommended for production)
    - **Google Cloud Storage**
    - **Azure Blob Storage**
    - **Dropbox** (Public link)
@@ -23,12 +24,49 @@ Store your CSV file on external cloud storage and load it via URL:
 
 3. **Set environment variable in Vercel:**
    - Go to Vercel Dashboard → Your Project → Settings → Environment Variables
-   - Add: `CSV_DATA_URL` = `https://your-bucket.s3.amazonaws.com/integrated_cleaned_persons.csv`
+   - Add: `CSV_DATA_URL` = `your-direct-download-url`
    - Click "Save"
 
 4. **The API route will automatically use the external URL** when the local file doesn't exist
 
-### Example: AWS S3 Setup
+### Example: Google Drive Setup (Free Option)
+
+**Step 1: Upload your file**
+1. Go to [Google Drive](https://drive.google.com)
+2. Upload `integrated_cleaned_persons.csv` to your Drive
+
+**Step 2: Make it publicly accessible**
+1. Right-click on the file → "Share" or click "Share" button
+2. Click "Change to anyone with the link"
+3. Set permission to "Viewer"
+4. Click "Copy link"
+
+**Step 3: Get the direct download link**
+
+The share link looks like:
+```
+https://drive.google.com/file/d/FILE_ID/view?usp=sharing
+```
+
+The API route will automatically convert this to a direct download link. However, for large files (2.5GB), Google Drive might show a virus scan warning. You have two options:
+
+**Option A: Use the share link (auto-converted)**
+- Just use the share link: `https://drive.google.com/file/d/FILE_ID/view?usp=sharing`
+- The API will automatically convert it
+
+**Option B: Get direct download link manually**
+- Extract the FILE_ID from your share link
+- Use this format: `https://drive.google.com/uc?export=download&id=FILE_ID`
+- Example: If your share link is `https://drive.google.com/file/d/1ABC123xyz/view?usp=sharing`
+- Your direct link is: `https://drive.google.com/uc?export=download&id=1ABC123xyz`
+
+**Step 4: Add to Vercel**
+- Add `CSV_DATA_URL` = `https://drive.google.com/file/d/FILE_ID/view?usp=sharing` (or the direct link)
+- The API will handle the conversion automatically
+
+⚠️ **Note for large files (2.5GB):** Google Drive might require manual confirmation for very large file downloads. If you encounter issues, consider using AWS S3 or Google Cloud Storage instead.
+
+### Example: AWS S3 Setup (Recommended for Large Files)
 
 1. Create an S3 bucket
 2. Upload `integrated_cleaned_persons.csv` to the bucket

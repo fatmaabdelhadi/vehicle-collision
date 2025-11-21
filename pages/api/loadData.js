@@ -12,32 +12,94 @@ export default async function handler(req, res) {
 
   try {
     // Option 1: Try local file first (for development or if file is in repo with Git LFS)
-    const filePath = path.join(process.cwd(), 'public', 'data', 'integrated_cleaned_persons.csv');
+    // Check for both possible filenames
+    const possibleFileNames = [
+      'integrated_cleaned_persons.csv',
+      'integrated_cleaned_persons_crashes.csv'
+    ];
+    
+    let filePath = null;
     let fileContents = null;
     let fileSizeInMB = 0;
     let usingExternalUrl = false;
     
-    // Check if file exists locally
-    if (fs.existsSync(filePath)) {
-      const stats = fs.statSync(filePath);
-      fileSizeInMB = stats.size / (1024 * 1024);
-      console.log(`Loading CSV from local file: ${fileSizeInMB.toFixed(2)} MB`);
-    } else {
+    // Check if any of the possible files exist locally
+    for (const fileName of possibleFileNames) {
+      const testPath = path.join(process.cwd(), 'public', 'data', fileName);
+      if (fs.existsSync(testPath)) {
+        filePath = testPath;
+        const stats = fs.statSync(filePath);
+        fileSizeInMB = stats.size / (1024 * 1024);
+        console.log(`Loading CSV from local file: ${fileName} (${fileSizeInMB.toFixed(2)} MB)`);
+        break;
+      }
+    }
+    
+    if (!filePath) {
       // Option 2: Try loading from external URL (for Vercel deployment)
-      const externalUrl = process.env.CSV_DATA_URL || process.env.NEXT_PUBLIC_CSV_DATA_URL;
+      let externalUrl = process.env.CSV_DATA_URL || process.env.NEXT_PUBLIC_CSV_DATA_URL;
       if (externalUrl) {
+        // Convert Google Drive share link to direct download link
+        // Support formats:
+        // - https://drive.google.com/file/d/FILE_ID/view?usp=sharing
+        // - https://drive.google.com/open?id=FILE_ID
+        // - https://drive.google.com/uc?export=download&id=FILE_ID (already direct)
+        if (externalUrl.includes('drive.google.com')) {
+          let fileId = null;
+          
+          // Extract file ID from different Google Drive URL formats
+          if (externalUrl.includes('/file/d/')) {
+            // Format: https://drive.google.com/file/d/FILE_ID/view
+            fileId = externalUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/)?.[1];
+          } else if (externalUrl.includes('id=')) {
+            // Format: https://drive.google.com/open?id=FILE_ID
+            fileId = new URL(externalUrl).searchParams.get('id');
+          } else if (externalUrl.includes('uc?export=download&id=')) {
+            // Already a direct download link
+            fileId = new URL(externalUrl).searchParams.get('id');
+          }
+          
+          if (fileId) {
+            // Convert to direct download link
+            // Use uc?export=download format for direct download
+            externalUrl = `https://drive.google.com/uc?export=download&id=${fileId}`;
+            console.log(`Converted Google Drive link to direct download URL`);
+          }
+        }
+        
         console.log(`Loading CSV from external URL: ${externalUrl}`);
         usingExternalUrl = true;
-        const response = await fetch(externalUrl);
+        
+        // Add headers to handle Google Drive downloads
+        const fetchOptions = {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          },
+          // For large files, we might need to handle streaming differently
+        };
+        
+        const response = await fetch(externalUrl, fetchOptions);
         if (!response.ok) {
-          throw new Error(`Failed to fetch CSV from URL: ${response.statusText}`);
+          throw new Error(`Failed to fetch CSV from URL: ${response.statusText} (Status: ${response.status})`);
         }
+        
+        // For large files, read in chunks to avoid memory issues
+        // Note: For 2.5GB files, we'll still need to limit the download
+        const contentType = response.headers.get('content-type') || '';
+        
+        // Check if response is actually HTML (Google Drive virus scan warning)
+        if (contentType.includes('text/html')) {
+          // For very large files, Google Drive might show a warning page
+          // We need to confirm the download
+          throw new Error('Google Drive returned HTML instead of file. This usually happens with large files. Please use a direct download link or confirm the download manually first.');
+        }
+        
         fileContents = await response.text();
         fileSizeInMB = fileContents.length / (1024 * 1024);
         console.log(`Downloaded CSV: ${fileSizeInMB.toFixed(2)} MB`);
       } else {
         return res.status(404).json({ 
-          error: 'CSV file not found. Either place the file at public/data/integrated_cleaned_persons.csv or set CSV_DATA_URL environment variable.' 
+          error: 'CSV file not found. Either place the file at public/data/integrated_cleaned_persons.csv (or integrated_cleaned_persons_crashes.csv) or set CSV_DATA_URL environment variable.' 
         });
       }
     }
