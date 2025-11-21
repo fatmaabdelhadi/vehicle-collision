@@ -61,8 +61,10 @@ The API route will automatically convert this to a direct download link. However
 - Your direct link is: `https://drive.google.com/uc?export=download&id=1ABC123xyz`
 
 **Step 4: Add to Vercel**
-- Add `CSV_DATA_URL` = `https://drive.google.com/file/d/FILE_ID/view?usp=sharing` (or the direct link)
-- The API will handle the conversion automatically
+- In Vercel Dashboard → Settings → Environment Variables
+- Add: `CSV_DATA_URL` = `https://drive.google.com/file/d/FILE_ID/view?usp=sharing`
+- Example: `https://drive.google.com/file/d/1K0WVTqiBKHsDHQ__xtUpHwBnDSB-VkBj/view?usp=sharing`
+- The API will automatically convert the share link to a direct download link
 
 ⚠️ **Note for large files (2.5GB):** Google Drive might require manual confirmation for very large file downloads. If you encounter issues, consider using AWS S3 or Google Cloud Storage instead.
 
@@ -121,7 +123,8 @@ The API route (`pages/api/loadData.js`) **already supports external URLs**:
 
 3. **Add Environment Variable:**
    - In Vercel project settings → Environment Variables
-   - Add: `CSV_DATA_URL` = `https://your-cloud-storage-url.com/integrated_cleaned_persons.csv`
+   - Add: `CSV_DATA_URL` = `https://drive.google.com/file/d/1K0WVTqiBKHsDHQ__xtUpHwBnDSB-VkBj/view?usp=sharing`
+   - Or use any other cloud storage URL
 
 4. **Deploy!** Vercel will automatically use the external URL
 
@@ -130,7 +133,8 @@ The API route (`pages/api/loadData.js`) **already supports external URLs**:
 Add these in **Vercel Dashboard → Settings → Environment Variables**:
 
 - **`CSV_DATA_URL`** (Required): Public URL to your CSV file
-  - Example: `https://your-bucket.s3.amazonaws.com/integrated_cleaned_persons.csv`
+  - Google Drive example: `https://drive.google.com/file/d/1K0WVTqiBKHsDHQ__xtUpHwBnDSB-VkBj/view?usp=sharing`
+  - AWS S3 example: `https://your-bucket.s3.amazonaws.com/integrated_cleaned_persons.csv`
 
 - **`NEXT_PUBLIC_MAPBOX_TOKEN`** (Optional): For enhanced map visuals
   - Get token from: https://account.mapbox.com/
